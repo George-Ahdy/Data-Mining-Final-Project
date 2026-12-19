@@ -1,0 +1,17 @@
+{
+  "disease": "pneumonia",
+  "display_name": "Pneumonia (Chest X-Ray)",
+  "model_filename": "InceptionV3_best.keras",
+  "model_type": "InceptionV3 Transfer Learning (GlobalAveragePooling2D + Dropout + Dense sigmoid)",
+  "loading_strategy": "lazy",
+  "input_size": [299, 299],
+  "color_mode": "RGB",
+  "preprocessing": "inception_v3.preprocess_input",
+  "class_labels": {
+    "0": "NORMAL",
+    "1": "PNEUMONIA"
+  },
+  "positive_class": "1",
+  "metrics": null,
+  "metrics_note": "Evaluation metrics are not stored in the model artifact; training notebook is not present in this repository."
+}

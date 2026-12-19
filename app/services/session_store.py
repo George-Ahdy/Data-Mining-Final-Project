@@ -277,6 +277,74 @@ def load_last_ml_run(
     return json.loads(run_path.read_text(encoding="utf-8"))
 
 
+def save_disease_prediction(
+    session_id: str,
+    disease: str,
+    prediction_data: dict[str, Any],
+    base_dir: Path | None = None,
+) -> None:
+    """Persist the latest prediction for a disease in the user's session without requiring a dataset upload."""
+    sdir = _session_dir(session_id, base_dir=base_dir)
+    sdir.mkdir(parents=True, exist_ok=True)
+    pred_path = sdir / "disease_predictions.json"
+    existing: dict[str, Any] = {}
+    if pred_path.exists():
+        existing = json.loads(pred_path.read_text(encoding="utf-8"))
+    existing[disease] = prediction_data
+    pred_path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+
+
+def save_pneumonia_images(
+    session_id: str,
+    original_png_bytes: bytes,
+    gradcam_png_bytes: bytes | None = None,
+    base_dir: Path | None = None,
+) -> None:
+    """Persist sanitized Pneumonia original X-ray and optional Grad-CAM PNGs in the session directory."""
+    sdir = _session_dir(session_id, base_dir=base_dir)
+    sdir.mkdir(parents=True, exist_ok=True)
+    orig_path = sdir / "pneumonia_original.png"
+    grad_path = sdir / "pneumonia_gradcam.png"
+
+    orig_path.write_bytes(original_png_bytes)
+    if gradcam_png_bytes is not None:
+        grad_path.write_bytes(gradcam_png_bytes)
+    elif grad_path.exists():
+        # Remove stale Grad-CAM from an earlier prediction so it is never paired with a new X-ray.
+        grad_path.unlink()
+
+
+def load_pneumonia_images(
+    session_id: str | None,
+    base_dir: Path | None = None,
+) -> tuple[bytes | None, bytes | None]:
+    """Load persisted Pneumonia original and Grad-CAM PNG bytes for the session, if present."""
+    if not is_valid_session_id(session_id):
+        return None, None
+    sdir = _session_dir(session_id, base_dir=base_dir)
+    orig_path = sdir / "pneumonia_original.png"
+    grad_path = sdir / "pneumonia_gradcam.png"
+    orig_bytes = orig_path.read_bytes() if orig_path.exists() else None
+    grad_bytes = grad_path.read_bytes() if grad_path.exists() else None
+    return orig_bytes, grad_bytes
+
+
+def load_disease_prediction(
+    session_id: str | None,
+    disease: str,
+    base_dir: Path | None = None,
+) -> dict[str, Any] | None:
+    """Load the latest saved prediction for a disease from the session, or None."""
+    if not is_valid_session_id(session_id):
+        return None
+    sdir = _session_dir(session_id, base_dir=base_dir)
+    pred_path = sdir / "disease_predictions.json"
+    if not pred_path.exists():
+        return None
+    data = json.loads(pred_path.read_text(encoding="utf-8"))
+    return data.get(disease)
+
+
 def has_dataset(session_id: str | None, base_dir: Path | None = None) -> bool:
     """Return True if the session has a persisted working dataset."""
     if not is_valid_session_id(session_id):

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Disease Prediction — Medical AI Studio{% endblock %}
+
+{% block content %}
+<div class="py-2">
+    <h1 class="h3 fw-bold mb-1">Disease Prediction</h1>
+    <p class="text-muted mb-4">Select a specialised clinical prediction module.</p>
+
+    <div class="row g-4">
+        <div class="col-12 col-md-4">
+            <div class="card h-100 shadow-sm border-0 workspace-card">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-primary-subtle text-primary">Tabular ML</span>
+                        {% set ckd_st = statuses.get('ckd', {}) %}
+                        <span class="badge {% if ckd_st.get('status') == 'ready' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}">
+                            {{ ckd_st.get('status', 'unknown') }}
+                        </span>
+                    </div>
+                    <h2 class="h5 fw-bold mb-2">Chronic Kidney Disease (CKD)</h2>
+                    <p class="text-muted small flex-grow-1 mb-3">
+                        24-feature clinical assessment powered by a VotingClassifier (Decision Tree + Random Forest).
+                    </p>
+                    <a href="/ckd" class="btn btn-primary btn-sm align-self-start">Open CKD Predictor</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card h-100 shadow-sm border-0 workspace-card">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-success-subtle text-success">Tabular ML</span>
+                        {% set diab_st = statuses.get('diabetes', {}) %}
+                        <span class="badge {% if diab_st.get('status') == 'ready' %}bg-success-subtle text-success{% elif diab_st.get('status') == 'unloaded' %}bg-info-subtle text-info{% else %}bg-danger-subtle text-danger{% endif %}">
+                            {{ "lazy (" ~ diab_st.get('status', 'unloaded') ~ ")" }}
+                        </span>
+                    </div>
+                    <h2 class="h5 fw-bold mb-2">Diabetes</h2>
+                    <p class="text-muted small flex-grow-1 mb-3">
+                        21-feature risk assessment powered by a 300-tree Random Forest Classifier (lazy-loaded on first prediction).
+                    </p>
+                    <a href="/diabetes" class="btn btn-success btn-sm align-self-start">Open Diabetes Predictor</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card h-100 shadow-sm border-0 workspace-card">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-info-subtle text-info">Computer Vision</span>
+                        {% set pneu_st = statuses.get('pneumonia', {}) %}
+                        <span class="badge {% if pneu_st.get('status') == 'ready' %}bg-success-subtle text-success{% elif pneu_st.get('status') == 'unloaded' %}bg-info-subtle text-info{% else %}bg-danger-subtle text-danger{% endif %}">
+                            {{ "lazy (" ~ pneu_st.get('status', 'unloaded') ~ ")" }}
+                        </span>
+                    </div>
+                    <h2 class="h5 fw-bold mb-2">Pneumonia (Chest X-Ray)</h2>
+                    <p class="text-muted small flex-grow-1 mb-3">
+                        Chest X-ray CNN classification powered by InceptionV3 (299×299 RGB, lazy-loaded on first prediction).
+                    </p>
+                    <a href="/pneumonia" class="btn btn-info btn-sm text-dark fw-semibold align-self-start">Open Pneumonia Predictor</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

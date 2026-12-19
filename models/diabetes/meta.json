@@ -1,0 +1,15 @@
+{
+  "disease": "diabetes",
+  "display_name": "Diabetes",
+  "model_filename": "random_forest_diabetes.pkl",
+  "model_type": "RandomForestClassifier (300 trees)",
+  "loading_strategy": "lazy",
+  "class_labels": {
+    "0": "No Diabetes",
+    "1": "Diabetes"
+  },
+  "positive_class": "1",
+  "metrics": null,
+  "metrics_note": "Evaluation metrics are not stored in the model artifact; original training notebook is external to this repository.",
+  "model_comparison": null
+}

@@ -8,20 +8,26 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, cleaning, data, eda, export, ml_lab, pages, preprocessing, viz
+from app.api import auth, cleaning, ckd, data, diabetes, eda, export, ml_lab, pages, pneumonia, preprocessing, viz
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.core.security import AuthenticationRedirectException, hash_password
+from app.services.model_registry import ModelRegistry
+from app.services.pneumonia_service import PneumoniaService
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize logging and hash admin password once at startup."""
+    """Initialize logging, hash admin password, and initialize model registry once at startup."""
     settings = get_settings()
     setup_logging(settings.APP_ENV)
     app.state.admin_password_hash = hash_password(settings.ADMIN_PASSWORD)
+    registry = ModelRegistry()
+    registry.initialize()
+    app.state.model_registry = registry
+    app.state.pneumonia_service = PneumoniaService()
     logger.info("Application startup complete (env=%s)", settings.APP_ENV)
     yield
     logger.info("Application shutdown complete")
@@ -61,6 +67,9 @@ def create_app() -> FastAPI:
     app.include_router(preprocessing.router)
     app.include_router(ml_lab.router)
     app.include_router(export.router)
+    app.include_router(ckd.router)
+    app.include_router(diabetes.router)
+    app.include_router(pneumonia.router)
 
     return app
 

@@ -1,6 +1,6 @@
 # Technical Architecture — Medical Data Lab & Disease Prediction
 
-This document describes the implemented backend and frontend architecture for **Phases 0–6 (Authentication & Generic Data Lab)** based on the current codebase.
+This document describes the implemented backend and frontend architecture for **Phases 0–8 (Authentication, Generic Data Lab, CKD/Diabetes/Pneumonia Disease Prediction, and PDF Prediction Reports)** based on the current codebase.
 
 ---
 
@@ -24,8 +24,8 @@ The application follows a layered, thin-router FastAPI architecture:
 ## 2. Request Lifecycle & Routing
 
 - **App Factory & Lifespan (`app/main.py`):**
-  - `create_app()` configures FastAPI with `lifespan(app)`, mounts `/static`, and registers all 9 routers (`auth`, `pages`, `data`, `cleaning`, `eda`, `viz`, `preprocessing`, `ml_lab`, `export`).
-  - `lifespan(app)` loads `Settings` via `get_settings()`, initializes logging (`setup_logging`), and hashes `ADMIN_PASSWORD` into `app.state.admin_password_hash` once at startup.
+  - `create_app()` configures FastAPI with `lifespan(app)`, mounts `/static`, and registers all 12 routers (`auth`, `pages`, `data`, `cleaning`, `eda`, `viz`, `preprocessing`, `ml_lab`, `export`, `ckd`, `diabetes`, `pneumonia`).
+  - `lifespan(app)` loads `Settings` via `get_settings()`, initializes logging (`setup_logging`), hashes `ADMIN_PASSWORD` into `app.state.admin_password_hash`, initializes `ModelRegistry` (`app.state.model_registry` — eager-loading CKD and registering lazy Diabetes), and initializes `PneumoniaService` (`app.state.pneumonia_service` — lazy-loaded on first prediction).
 - **Exception Handling (`app/main.py`):**
   - `AuthenticationRedirectException` redirects unauthenticated HTML page requests to `/login` (`303 See Other`).
   - A global `Exception` handler logs unexpected errors server-side and returns `{"detail": "An unexpected internal error occurred."}` (`500`) without leaking stack traces.
@@ -47,6 +47,10 @@ The application follows a layered, thin-router FastAPI architecture:
 | `app/services/preprocessing_service.py` | Leakage-free `imblearn.pipeline.Pipeline` builder (`build_unfitted_pipeline`, `build_and_fit_pipeline`), custom `CorrelationFilter`, and train-split preview. |
 | `app/services/ml_lab_service.py` | Model registries, estimator factory, CV/GridSearchCV/RandomizedSearchCV training, evaluation metrics, feature importance, `.joblib` persistence, and manual/file inference. |
 | `app/services/report_service.py` | Working dataset CSV/Excel export, analysis summary CSV/Excel export, ML results JSON/CSV export, and HTML-escaped self-contained analysis report generation. |
+| `app/services/model_registry.py` | Thread-safe `ModelRegistry` managing CKD (eager-loaded) and Diabetes (lazy-loaded with `threading.Lock` + `Semaphore(2)`). |
+| `app/services/tabular_predictor.py` | Schema-driven validation, exact feature ordering, probability extraction, interpretation, and medical disclaimer for CKD & Diabetes. |
+| `app/services/pneumonia_service.py` | Thread-safe lazy-loading `InceptionV3` predictor (`threading.Lock` + `Semaphore(1)`), Pillow validation/RGB/`299x299` preprocessing, and `mixed10` Grad-CAM overlay. |
+| `app/services/pdf_report_service.py` | In-memory `fpdf2` PDF report generator for CKD, Diabetes, and Pneumonia predictions using saved session data without re-running inference. |
 
 ---
 
@@ -59,6 +63,9 @@ The application follows a layered, thin-router FastAPI architecture:
   - To avoid losing mixed Python types (`int`, `float`, `bool`, `str`, `datetime`, `None`) or empty/duplicate column names in Arrow/Parquet, mixed `object` columns are cell-encoded as typed JSON (`{"t": ..., "v": ...}`) and original column names are stored in `*_schema.json` sidecars, then restored identically on load.
   - Cleaning operations modify only `working.parquet`; `original.parquet` is never altered.
   - `reset_working_dataset()` copies `original` back to `working` and appends a `reset` audit event to `cleaning_log.json` (preserving history). Uploading a new dataset starts a fresh `cleaning_log.json` and clears stale `preprocessing_config.json` / `ml_last_run.json`.
+- **Disease Prediction Storage (No Dataset Upload Required):**
+  - `save_disease_prediction()` and `load_disease_prediction()` persist the latest per-disease prediction summary, `predicted_at` timestamp, and `input_features` (CKD/Diabetes) in `data/sessions/<session_id>/disease_predictions.json`.
+  - `save_pneumonia_images()` and `load_pneumonia_images()` persist sanitized `pneumonia_original.png` (preserving original uploaded resolution) and `pneumonia_gradcam.png` (when generated; stale Grad-CAM files are removed when omitted).
 
 ---
 
@@ -136,15 +143,29 @@ All cleaning endpoints in `app/api/cleaning.py` load `working.parquet`, validate
 
 ---
 
-## 12. Security & Error Handling Summary
+## 12. Disease Prediction & PDF Report Architecture
 
-- Credentials are never hardcoded; production mode (`APP_ENV=production`) blocks startup if `SECRET_KEY` is weak/default or `ADMIN_PASSWORD` is `"password"` / empty.
-- All user-supplied session IDs, model IDs, column names, and filenames are validated/sanitized.
-- All validation errors raise typed service exceptions (`DataValidationError`, `CleaningValidationError`, `EdaValidationError`, `VizValidationError`, `PreprocessingValidationError`, `MLLabValidationError`, `ExportValidationError`) mapped to clean `4xx` JSON responses (`{"detail": "..."}`).
+- **Tabular Disease Flow (`ckd.py`, `diabetes.py`, `model_registry.py`, `tabular_predictor.py`):**
+  - `GET /ckd` and `GET /diabetes` render `disease_predict.html` from `models/<disease>/feature_schema.json` and `meta.json` via `get_bundle_info()` without triggering Diabetes lazy-loading.
+  - Sync `POST /ckd/predict` and `POST /diabetes/predict` validate inputs, preserve exact training feature order, return `DiseasePredictResponse`, and persist results + `input_features` + `predicted_at` to `disease_predictions.json`.
+- **Pneumonia CV Flow (`pneumonia.py`, `pneumonia_service.py`):**
+  - `GET /pneumonia` renders `pneumonia.html` without loading TensorFlow/Keras.
+  - Sync `POST /pneumonia/predict` validates `.jpg`/`.jpeg`/`.png` content via Pillow, converts to RGB, resizes to `299x299`, applies `inception_v3.preprocess_input`, lazy-loads `InceptionV3_best.keras` once under `threading.Lock`, optionally computes `mixed10` Grad-CAM, and persists sanitized original/Grad-CAM PNGs.
+- **PDF Report Flow (`GET /ckd/report/pdf`, `GET /diabetes/report/pdf`, `GET /pneumonia/report/pdf`):**
+  - Endpoints resolve `session_id` exclusively from the authenticated `lab_session_id` cookie (`401` if unauthenticated, `404` if no saved prediction exists) and call `pdf_report_service.build_disease_pdf_report()` in memory without re-running model inference.
 
 ---
 
-## 13. Current Limitations & Future Extensions
+## 13. Security & Error Handling Summary
 
-- **Health Prediction Extensions (Phases 7–9 — Not Yet Integrated):** `models/ckd/best_ckd_model.pkl` and `models/diabetes/random_forest_diabetes.pkl` exist on disk as standalone scikit-learn `1.6.1` artifacts without `feature_schema.json`, `meta.json`, or app routes; `models/pneumonia/` and the 3 disease chatbots/voice UI are not yet implemented. `/diseases` currently serves `coming_soon.html`.
-- **Bonus Features (Phase 10 — Not Yet Implemented):** Automatic Data Quality Report, PDF report generation (`reportlab`), and automated feature engineering suggestions are deferred.
+- Credentials are never hardcoded; production mode (`APP_ENV=production`) blocks startup if `SECRET_KEY` is weak/default or `ADMIN_PASSWORD` is `"password"` / empty.
+- All user-supplied session IDs, model IDs, column names, and filenames are validated/sanitized.
+- All validation errors raise typed service exceptions (`DataValidationError`, `CleaningValidationError`, `EdaValidationError`, `VizValidationError`, `PreprocessingValidationError`, `MLLabValidationError`, `ExportValidationError`, `ModelRegistryError`, `TabularPredictionError`, `PneumoniaPredictionError`, `PdfReportError`) mapped to clean `4xx`/`5xx` JSON responses (`{"detail": "..."}`).
+
+---
+
+## 14. Current Limitations & Future Extensions
+
+- **External Large Model Artifacts:** `models/diabetes/random_forest_diabetes.pkl` (`1.31 GiB`) and `models/pneumonia/InceptionV3_best.keras` (`84.24 MB`) are excluded from Git via `.gitignore` and must be placed at their expected paths locally.
+- **Phase 9 — Disease Chatbots & Voice (Not Yet Implemented):** Disease-scoped LLM chatbots and Web Speech API voice controls remain planned.
+- **Phase 10 — Remaining Data Lab Bonus Features (Not Yet Implemented):** Automatic Data Quality Report and automated feature engineering suggestions remain deferred.

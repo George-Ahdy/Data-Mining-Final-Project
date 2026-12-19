@@ -1,8 +1,8 @@
 # Medical Data Lab & Disease Prediction Platform
 
-A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web application. The **Generic Data Lab** (Phases 0–6) is fully implemented and tested, supporting CSV/Excel upload, exploration, dashboarding, data cleaning, exploratory data analysis (EDA), interactive visualization, leakage-free preprocessing, model training & ensemble comparison, and exports.
+A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** and **Clinical Disease Prediction** web application. The **Generic Data Lab** (Phases 0–6), **Tabular Disease Prediction** (Phase 7: CKD & Diabetes), **Chest X-Ray Pneumonia Classification with Grad-CAM** (Phase 8), and **Downloadable Disease Prediction PDF Reports** are implemented and verified.
 
-> **Project Status:** Phases 0–6 (Authentication & Generic Data Lab) are complete and verified. Disease-specific prediction modules (CKD, Diabetes, Pneumonia) and chatbot/voice extensions (Phases 7–9) are **planned extensions** and are not yet integrated into the running application.
+> **Project Status:** Phases 0–8 and Disease PDF Reports are complete (`105 passed, 0 failed, 0 skipped` in the latest pytest suite). Chatbot/Voice assistants (Phase 9) and Data Lab automatic data quality / feature-engineering bonus utilities (Phase 10) remain **planned extensions**.
 
 ---
 
@@ -14,7 +14,7 @@ A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web ap
 
 ---
 
-## Implemented Features (Phases 0–6)
+## Implemented Features (Phases 0–8 + Disease PDF Reports)
 
 1. **Authentication & Security (`app/api/auth.py`, `app/core/security.py`)**
    - Login/logout flow backed by bcrypt-hashed credentials from `.env` and `httpOnly`, `SameSite=Lax` JWT cookies.
@@ -52,6 +52,11 @@ A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web ap
    - Complete fitted pipeline persistence (`.joblib`), download, dynamic single-row manual prediction, and CSV/Excel batch file prediction.
 7. **Export & Reporting (`/lab/export`)**
    - Export current cleaned working dataset (`.csv`, `.xlsx`), analysis summary tables (`.csv`, multi-sheet `.xlsx`), ML evaluation results (`.json`, `.csv`), charts (`.png`, `.html`), and a self-contained, HTML-escaped **Analysis Report** (`.html`).
+8. **Disease Prediction Hub (`/diseases`, `/ckd`, `/diabetes`, `/pneumonia`)**
+   - **Chronic Kidney Disease (`/ckd`):** 24-feature schema-driven clinical form backed by `VotingClassifier` (`DecisionTreeClassifier` + `RandomForestClassifier`, eager-loaded at startup).
+   - **Diabetes (`/diabetes`):** 21-feature schema-driven risk assessment form backed by a 300-tree `RandomForestClassifier` (thread-safe lazy-loading on first prediction, bounded concurrency).
+   - **Pneumonia (`/pneumonia`):** Chest X-ray upload (`.jpg`, `.jpeg`, `.png`) validated via Pillow, converted to RGB, resized to `299x299`, normalized via `inception_v3.preprocess_input`, and classified with `InceptionV3` (thread-safe lazy-loading) with optional **Grad-CAM** heatmap overlay (`mixed10` layer).
+   - **Downloadable PDF Prediction Reports (`/ckd/report/pdf`, `/diabetes/report/pdf`, `/pneumonia/report/pdf`):** In-memory `fpdf2` PDF export using saved session results without re-running inference, including prediction summary, probability bar chart, probability table, submitted inputs (CKD/Diabetes) or side-by-side original X-ray + Grad-CAM overlay (Pneumonia), timestamp, and medical disclaimer.
 
 ---
 
@@ -59,7 +64,7 @@ A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web ap
 
 - **Backend:** Python 3.12, FastAPI (`0.168.3`), Uvicorn (`0.58.0`), Pydantic v2 / `pydantic-settings` (`2.16.4`)
 - **Frontend:** Jinja2 templates, Bootstrap 5.3.3 (CDN), vanilla JavaScript, Plotly.js 2.35.2 (CDN)
-- **Data & ML:** `pandas` (`3.1.2`), `numpy` (`2.5.5`), `scipy` (`1.18.1`), `scikit-learn` (`1.6.1`), `imbalanced-learn` (`0.14.2`), `pyarrow` (`26.0.1`), `openpyxl` (`3.1.5`), `xlrd` (`2.0.2`), `joblib` (`1.6.0`), `plotly` (`7.2.0`)
+- **Data, ML & CV:** `pandas` (`3.1.2`), `numpy` (`2.5.5`), `scipy` (`1.18.1`), `scikit-learn` (`1.6.1`), `imbalanced-learn` (`0.14.2`), `tensorflow` (`2.22.0`), `pillow` (`13.0.0`), `pyarrow` (`26.0.1`), `openpyxl` (`3.1.5`), `xlrd` (`2.0.2`), `joblib` (`1.6.0`), `plotly` (`7.2.0`), `fpdf2` (`2.9.0`)
 - **Security:** `pyjwt` (`2.15.1`), `passlib` (`1.9.6`), `bcrypt` (`4.0.1`)
 - **Testing:** `pytest` (`9.2.0`), `httpx` (`0.29.0`)
 
@@ -76,7 +81,10 @@ A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web ap
 │   │   └── security.py             # Bcrypt hashing, JWT tokens, auth dependencies
 │   ├── api/
 │   │   ├── auth.py                 # /login, /auth/login, /auth/logout
-│   │   ├── pages.py                # Protected HTML page routes (/lab/*, /diseases)
+│   │   ├── pages.py                # Protected HTML page routes (/lab/*, /diseases, /ckd, /diabetes, /pneumonia)
+│   │   ├── ckd.py                  # /ckd/predict, /ckd/report/pdf
+│   │   ├── diabetes.py             # /diabetes/predict, /diabetes/report/pdf
+│   │   ├── pneumonia.py            # /pneumonia/predict, /pneumonia/report/pdf
 │   │   ├── data.py                 # /api/data/* (sheets, upload, summary, dashboard)
 │   │   ├── cleaning.py             # /api/cleaning/* (missing, duplicates, dtype, outliers, categorical, reset)
 │   │   ├── eda.py                  # /api/eda/* (descriptive, frequency, groupby, correlation, uni/bi/multi)
@@ -90,8 +98,8 @@ A FastAPI-based, dataset-independent **Data Analysis & Machine Learning** web ap
 │   └── static/                     # CSS and vanilla JS modules
 ├── docs/
 │   └── ARCHITECTURE.md             # Detailed technical architecture documentation
-├── models/                         # External/planned disease model directory (not yet integrated)
-├── tests/                          # Pytest suite (86 tests across Phases 0–6)
+├── models/                         # Disease model schemas, metadata, and artifacts (CKD tracked; Diabetes & Pneumonia hosted externally)
+├── tests/                          # Pytest suite (105 tests across Phases 0–8 & PDF reports)
 ├── .env.example                    # Example environment configuration
 ├── .gitignore                      # Excludes venvs, .env, data/, caches
 ├── requirements.txt                # Pinned Python dependencies
@@ -131,6 +139,16 @@ Variables in `.env.example`:
 - `RANDOM_STATE` (default `42`)
 - `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` (reserved for planned Phase 9 chatbots)
 
+### 3. Disease Model Artifacts Placement
+
+The repository tracks schemas (`feature_schema.json`), metadata (`meta.json`), and the small CKD model (`0.53 MB`). Large Diabetes and Pneumonia model artifacts are excluded via `.gitignore` and must be placed locally before running those endpoints:
+
+| Model | Tracked in Git? | Expected Local Path | Obtaining External Artifact |
+|---|---|---|---|
+| **CKD** | Yes (`0.53 MB`) | `models/ckd/best_ckd_model.pkl` | Bundled directly in the repository. |
+| **Diabetes** | No (`1.31 GiB`) | `models/diabetes/random_forest_diabetes.pkl` | Download from GitHub Releases *(release asset URL pending publication)* and place at exact path. |
+| **Pneumonia** | No (`84.24 MB`) | `models/pneumonia/InceptionV3_best.keras` | Download from GitHub Releases *(release asset URL pending publication)* and place at exact path. |
+
 ---
 
 ## Running & Accessing the Application
@@ -143,7 +161,7 @@ Start the FastAPI server with Uvicorn:
 
 1. Open `http://127.0.0.1:8000` in your browser (unauthenticated requests redirect to `/login`).
 2. Sign in using the `ADMIN_USERNAME` and `ADMIN_PASSWORD` configured in `.env`.
-3. Select **Data Lab** (`/lab/explorer`) from the home page.
+3. Select **Data Lab** (`/lab/explorer`) or **Disease Prediction** (`/diseases`) from the home page.
 
 ### Typical Workflow
 
@@ -158,13 +176,13 @@ Start the FastAPI server with Uvicorn:
 
 ## Running Tests
 
-Run the full automated test suite (86 tests across Phases 0–6):
+Run the full automated test suite (105 tests across Phases 0–8 & PDF reports):
 
 ```powershell
 .\.venv312\Scripts\python.exe -B -m pytest -v
 ```
 
-*(Verified baseline: 86 passed, 0 failed.)*
+*(Latest verified test run: `105 passed, 0 failed, 0 skipped`.)*
 
 ---
 
@@ -173,16 +191,15 @@ Run the full automated test suite (86 tests across Phases 0–6):
 - **Frontend CDN dependencies:** Bootstrap 5.3.3 and Plotly.js 2.35.2 are loaded from public CDNs, requiring internet access in the browser.
 - **Client-side PNG chart export:** Chart PNG downloads use Plotly.js in the browser (`Plotly.downloadImage`); server-side HTML export is provided via `/api/viz/export-html`.
 - **Session storage lifecycle:** `data/sessions/<uuid>/` directories persist on disk without automatic TTL cleanup.
-- **Large external model artifacts:** If storing large `.pkl` model files locally (e.g., `models/diabetes/random_forest_diabetes.pkl` at ~1.31 GiB), do not push them directly to standard GitHub repositories (which enforce a 100 MB per-file limit); exclude them in `.gitignore` or manage them with Git LFS / external artifact storage.
+- **Large external model artifacts:** `models/diabetes/random_forest_diabetes.pkl` (`1.31 GiB`) and `models/pneumonia/InceptionV3_best.keras` (`84.24 MB`) are excluded in `.gitignore` and must be downloaded separately when cloning a fresh copy.
+- **Session storage lifecycle:** `data/sessions/<uuid>/` directories (including Parquet files, `disease_predictions.json`, and sanitized Pneumonia PNGs) persist on disk without automatic TTL cleanup.
 
 ---
 
 ## Planned Extensions (Not Yet Implemented)
 
-- **Phase 7 — Disease Prediction (CKD & Diabetes):** Schema-driven clinical forms, `model_registry.py`, `tabular_predictor.py`, and `/ckd` / `/diabetes` endpoints. (Currently `/diseases` renders a placeholder page.)
-- **Phase 8 — Pneumonia CV + Grad-CAM:** Chest X-ray upload, CNN inference, and Grad-CAM overlay.
 - **Phase 9 — Disease Chatbots + Voice:** Three disease-scoped chatbots with Web Speech API voice input/output.
-- **Phase 10 — Bonus Features:** Automatic Data Quality Report, PDF report generation, and automated feature engineering suggestions.
+- **Phase 10 — Remaining Data Lab Bonus Features:** Automatic Data Quality Report and automated feature engineering suggestions. *(Downloadable Disease Prediction PDF Reports are already implemented.)*
 
 ---
 

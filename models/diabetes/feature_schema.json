@@ -1,0 +1,26 @@
+{
+  "disease": "diabetes",
+  "features": [
+    {"name": "HighBP", "label": "High Blood Pressure", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "HighChol", "label": "High Cholesterol", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "CholCheck", "label": "Cholesterol Check", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "BMI", "label": "Body Mass Index (BMI)", "type": "number", "step": "any", "unit": "kg/m²", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "Smoker", "label": "Smoker", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "Stroke", "label": "Stroke History", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "HeartDiseaseorAttack", "label": "Heart Disease or Attack", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "PhysActivity", "label": "Physical Activity", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "Fruits", "label": "Fruits Consumption", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "Veggies", "label": "Vegetables Consumption", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "HvyAlcoholConsump", "label": "Heavy Alcohol Consumption", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "AnyHealthcare", "label": "Any Healthcare Coverage", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "NoDocbcCost", "label": "No Doctor Due to Cost", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "GenHlth", "label": "General Health", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric scale"},
+    {"name": "MentHlth", "label": "Mental Health (days)", "type": "number", "step": "any", "unit": "days", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "PhysHlth", "label": "Physical Health (days)", "type": "number", "step": "any", "unit": "days", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "DiffWalk", "label": "Difficulty Walking", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "Sex", "label": "Sex (encoded)", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric indicator"},
+    {"name": "Age", "label": "Age Category (encoded)", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric category"},
+    {"name": "Education", "label": "Education Level (encoded)", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric level"},
+    {"name": "Income", "label": "Income Level (encoded)", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Encoded numeric level"}
+  ]
+}

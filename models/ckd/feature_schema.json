@@ -1,0 +1,29 @@
+{
+  "disease": "ckd",
+  "features": [
+    {"name": "age", "label": "Age", "type": "number", "step": "any", "unit": "years", "min": null, "max": null, "allowed_values": null, "default": null, "hint": "Patient age in years"},
+    {"name": "blood_pressure", "label": "Blood Pressure", "type": "number", "step": "any", "unit": "mm/Hg", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "specific_gravity", "label": "Specific Gravity", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "albumin", "label": "Albumin", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "sugar", "label": "Sugar", "type": "number", "step": "any", "unit": null, "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "red_blood_cells", "label": "Red Blood Cells (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "pus_cell", "label": "Pus Cell (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "pus_cell_clumps", "label": "Pus Cell Clumps (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "bacteria", "label": "Bacteria (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "blood_glucose_random", "label": "Blood Glucose Random", "type": "number", "step": "any", "unit": "mg/dL", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "blood_urea", "label": "Blood Urea", "type": "number", "step": "any", "unit": "mg/dL", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "serum_creatinine", "label": "Serum Creatinine", "type": "number", "step": "any", "unit": "mg/dL", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "sodium", "label": "Sodium", "type": "number", "step": "any", "unit": "mEq/L", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "potassium", "label": "Potassium", "type": "number", "step": "any", "unit": "mEq/L", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "haemoglobin", "label": "Haemoglobin", "type": "number", "step": "any", "unit": "g/dL", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "packed_cell_volume", "label": "Packed Cell Volume", "type": "number", "step": "any", "unit": "%", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "white_blood_cell_count", "label": "White Blood Cell Count", "type": "number", "step": "any", "unit": "cells/cumm", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "red_blood_cell_count", "label": "Red Blood Cell Count", "type": "number", "step": "any", "unit": "millions/cmm", "min": null, "max": null, "allowed_values": null, "default": null, "hint": null},
+    {"name": "hypertension", "label": "Hypertension (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "diabetes_mellitus", "label": "Diabetes Mellitus (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "coronary_artery_disease", "label": "Coronary Artery Disease (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "appetite", "label": "Appetite (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "peda_edema", "label": "Pedal Edema (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"},
+    {"name": "aanemia", "label": "Anemia (encoded)", "type": "number", "step": 1, "unit": null, "min": 0, "max": 1, "allowed_values": [0, 1], "default": null, "hint": "Encoded binary value (0 or 1)"}
+  ]
+}

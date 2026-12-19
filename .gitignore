@@ -14,8 +14,9 @@ graphify-out/
 .graphifyignore
 .ignore
 
-# Oversized model artifact (>100 MB GitHub limit)
+# Oversized or externally hosted model artifacts
 models/diabetes/random_forest_diabetes.pkl
+models/pneumonia/InceptionV3_best.keras
 
 # OS and IDE files
 .DS_Store

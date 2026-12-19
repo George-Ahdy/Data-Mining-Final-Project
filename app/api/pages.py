@@ -9,7 +9,7 @@ from app.api.data import LAB_SESSION_COOKIE
 from app.core.config import get_settings
 from app.core.security import get_current_user_page
 from app.schemas.preprocessing import PreprocessingConfig
-from app.services import cleaning_service, data_service, eda_service, ml_lab_service, session_store
+from app.services import cleaning_service, data_service, eda_service, ml_lab_service, pneumonia_service, session_store, tabular_predictor
 
 router = APIRouter(tags=["pages"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -312,15 +312,83 @@ async def data_lab_export(
 
 
 @router.get("/diseases", response_class=HTMLResponse)
-async def disease_prediction_placeholder(request: Request, current_user: str = Depends(get_current_user_page)):
-    """Protected placeholder route for Disease Prediction (implemented in Phases 7-9)."""
+async def diseases_hub(request: Request, current_user: str = Depends(get_current_user_page)):
+    """Render the Disease Prediction hub page with CKD, Diabetes, and Pneumonia cards."""
+    registry = getattr(request.app.state, "model_registry", None)
+    statuses = registry.list_statuses() if registry is not None else {}
+    pneu_svc = getattr(request.app.state, "pneumonia_service", pneumonia_service.pneumonia_service)
+    statuses["pneumonia"] = pneu_svc.get_status_info()
     return templates.TemplateResponse(
         request=request,
-        name="coming_soon.html",
+        name="diseases_hub.html",
         context={
             "current_user": current_user,
             "active_nav": "diseases",
-            "section_title": "Disease Prediction",
-            "section_description": "Chronic Kidney Disease (CKD), Diabetes, and Pneumonia (Grad-CAM) prediction pages and chatbots will be implemented in Phases 7–9.",
+            "statuses": statuses,
+        },
+    )
+
+
+def _render_tabular_disease_page(
+    request: Request,
+    disease: str,
+    current_user: str,
+):
+    """Render schema-driven prediction page for CKD or Diabetes without triggering lazy model load."""
+    registry = getattr(request.app.state, "model_registry", None)
+    bundle = registry.get_bundle_info(disease) if registry is not None else None
+    session_id = request.cookies.get(LAB_SESSION_COOKIE)
+    last_prediction = session_store.load_disease_prediction(session_id, disease)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="disease_predict.html",
+        context={
+            "current_user": current_user,
+            "active_nav": "diseases",
+            "disease": disease,
+            "meta": bundle.meta if bundle else {},
+            "features": bundle.feature_schema.get("features", []) if bundle else [],
+            "model_status": bundle.status if bundle else "error",
+            "model_error": bundle.error if bundle else "Model registry not initialized.",
+            "loading_strategy": bundle.loading_strategy if bundle else "unknown",
+            "last_prediction": last_prediction,
+            "disclaimer": tabular_predictor.MEDICAL_DISCLAIMER,
+        },
+    )
+
+
+@router.get("/ckd", response_class=HTMLResponse)
+async def ckd_page(request: Request, current_user: str = Depends(get_current_user_page)):
+    """Render the Chronic Kidney Disease (CKD) prediction page."""
+    return _render_tabular_disease_page(request, "ckd", current_user)
+
+
+@router.get("/diabetes", response_class=HTMLResponse)
+async def diabetes_page(request: Request, current_user: str = Depends(get_current_user_page)):
+    """Render the Diabetes prediction page."""
+    return _render_tabular_disease_page(request, "diabetes", current_user)
+
+
+@router.get("/pneumonia", response_class=HTMLResponse)
+async def pneumonia_page(request: Request, current_user: str = Depends(get_current_user_page)):
+    """Render the Pneumonia chest X-ray classification page without triggering lazy model load."""
+    pneu_svc = getattr(request.app.state, "pneumonia_service", pneumonia_service.pneumonia_service)
+    info = pneu_svc.get_status_info()
+    session_id = request.cookies.get(LAB_SESSION_COOKIE)
+    last_prediction = session_store.load_disease_prediction(session_id, "pneumonia")
+
+    return templates.TemplateResponse(
+        request=request,
+        name="pneumonia.html",
+        context={
+            "current_user": current_user,
+            "active_nav": "diseases",
+            "meta": pneu_svc.meta,
+            "model_status": info.get("status", "unloaded"),
+            "model_error": info.get("error"),
+            "loading_strategy": info.get("loading_strategy", "lazy"),
+            "last_prediction": last_prediction,
+            "disclaimer": tabular_predictor.MEDICAL_DISCLAIMER,
         },
     )

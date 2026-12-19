@@ -1,0 +1,15 @@
+{
+  "disease": "ckd",
+  "display_name": "Chronic Kidney Disease (CKD)",
+  "model_filename": "best_ckd_model.pkl",
+  "model_type": "VotingClassifier (soft voting: DecisionTreeClassifier + RandomForestClassifier)",
+  "loading_strategy": "eager",
+  "class_labels": {
+    "0": "CKD",
+    "1": "Not CKD"
+  },
+  "positive_class": "0",
+  "metrics": null,
+  "metrics_note": "Evaluation metrics are not stored in the model artifact; original training notebook is external to this repository.",
+  "model_comparison": null
+}
