@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block title %}Data Explorer — Medical AI Studio{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not summary %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to inspect its shape, columns, missing values, and descriptive statistics.</p>
+    </div>
+</div>
+{% else %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-0">Dataset Summary</h2>
+                <span class="text-muted small">
+                    File: <strong>{{ summary.filename }}</strong>
+                    {% if summary.sheet_name %} &middot; Sheet: <strong>{{ summary.sheet_name }}</strong>{% endif %}
+                </span>
+            </div>
+            <span class="badge bg-primary-subtle text-primary fs-6">
+                {{ summary.rows }} rows &times; {{ summary.columns }} columns
+            </span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Total Missing Cells</div>
+                    <div class="fs-5 fw-bold">{{ summary.total_missing }} ({{ summary.missing_pct }}%)</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Duplicate Rows</div>
+                    <div class="fs-5 fw-bold">{{ summary.duplicate_rows }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Numeric / Categorical</div>
+                    <div class="fs-5 fw-bold">{{ summary.numeric_columns|length }} / {{ summary.categorical_columns|length }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Memory Usage</div>
+                    <div class="fs-5 fw-bold">{{ summary.memory_usage_kb }} KB</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12 col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h3 class="h6 fw-bold mb-2">Numerical Columns ({{ summary.numeric_columns|length }})</h3>
+                {% if summary.numeric_columns %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% for col in summary.numeric_columns %}
+                    <span class="badge bg-primary-subtle text-primary">{{ col }}</span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No numerical columns detected.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h3 class="h6 fw-bold mb-2">Categorical / Other Columns ({{ summary.categorical_columns|length }})</h3>
+                {% if summary.categorical_columns %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% for col in summary.categorical_columns %}
+                    <span class="badge bg-secondary-subtle text-secondary">{{ col }}</span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No categorical columns detected.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h3 class="h5 fw-bold mb-3">Columns, Data Types &amp; Missing Values</h3>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column</th>
+                        <th>Dtype</th>
+                        <th>Kind</th>
+                        <th>Missing Count</th>
+                        <th>Missing %</th>
+                        <th>Unique Values</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col in summary.column_details %}
+                    <tr>
+                        <td class="fw-semibold">{{ col.name }}</td>
+                        <td><code>{{ col.dtype }}</code></td>
+                        <td><span class="badge {% if col.kind == 'numeric' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ col.kind }}</span></td>
+                        <td>{{ col.missing_count }}</td>
+                        <td>{{ col.missing_pct }}%</td>
+                        <td>{{ col.unique_count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h3 class="h5 fw-bold mb-0">First &amp; Last {{ n_rows }} Rows</h3>
+            <form method="get" action="/lab/explorer" class="d-flex align-items-center gap-2">
+                <label for="nInput" class="form-label small mb-0">Rows (N):</label>
+                <input type="number" class="form-control form-control-sm" style="width: 80px;" id="nInput" name="n" value="{{ n_rows }}" min="1" max="100">
+                <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+            </form>
+        </div>
+
+        <h4 class="h6 fw-semibold text-muted">First {{ summary.head_rows|length }} Rows</h4>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered table-striped mb-0">
+                <thead class="table-light">
+                    <tr>
+                        {% for col in summary.column_details %}
+                        <th>{{ col.name }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in summary.head_rows %}
+                    <tr>
+                        {% for col in summary.column_details %}
+                        <td>{{ row[col.name] if row[col.name] is not none else "—" }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h4 class="h6 fw-semibold text-muted">Last {{ summary.tail_rows|length }} Rows</h4>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered table-striped mb-0">
+                <thead class="table-light">
+                    <tr>
+                        {% for col in summary.column_details %}
+                        <th>{{ col.name }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in summary.tail_rows %}
+                    <tr>
+                        {% for col in summary.column_details %}
+                        <td>{{ row[col.name] if row[col.name] is not none else "—" }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if summary.describe_numeric %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h3 class="h5 fw-bold mb-3">Descriptive Statistics — Numerical (<code>describe()</code>)</h3>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column</th>
+                        <th>count</th>
+                        <th>mean</th>
+                        <th>std</th>
+                        <th>min</th>
+                        <th>25%</th>
+                        <th>50%</th>
+                        <th>75%</th>
+                        <th>max</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col, stats in summary.describe_numeric.items() %}
+                    <tr>
+                        <td class="fw-semibold">{{ col }}</td>
+                        {% for stat_name in ["count", "mean", "std", "min", "25%", "50%", "75%", "max"] %}
+                        <td>{{ stats.get(stat_name) if stats.get(stat_name) is not none else "—" }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if summary.describe_categorical %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h3 class="h5 fw-bold mb-3">Descriptive Statistics — Categorical (<code>describe()</code>)</h3>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column</th>
+                        <th>count</th>
+                        <th>unique</th>
+                        <th>top</th>
+                        <th>freq</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col, stats in summary.describe_categorical.items() %}
+                    <tr>
+                        <td class="fw-semibold">{{ col }}</td>
+                        {% for stat_name in ["count", "unique", "top", "freq"] %}
+                        <td>{{ stats.get(stat_name) if stats.get(stat_name) is not none else "—" }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+{% endblock %}

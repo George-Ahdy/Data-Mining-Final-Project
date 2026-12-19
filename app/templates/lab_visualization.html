@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Visualization — Medical AI Studio{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not col_meta %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to build interactive charts with filters and PNG/HTML export.</p>
+    </div>
+</div>
+{% else %}
+<div id="vizFeedback" class="alert d-none mb-4" role="alert"></div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-1">Interactive Chart Builder</h2>
+        <p class="text-muted small mb-3">Select a chart type, columns, optional color grouping, and filters. Charts adapt to any dataset schema.</p>
+
+        <form id="vizForm" class="row g-3">
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="chartType">Chart Type</label>
+                <select class="form-select" id="chartType">
+                    <option value="histogram">Histogram</option>
+                    <option value="bar">Bar Chart</option>
+                    <option value="pie">Pie Chart</option>
+                    <option value="box">Box Plot</option>
+                    <option value="scatter">Scatter Plot</option>
+                    <option value="line">Line Chart</option>
+                    <option value="heatmap">Correlation Heatmap</option>
+                    <option value="count">Count Plot</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="vizX">X / Category Column</label>
+                <select class="form-select" id="vizX">
+                    <option value="">(Auto / None)</option>
+                    {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="vizY">Y / Value Column</label>
+                <select class="form-select" id="vizY">
+                    <option value="">(None)</option>
+                    {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="vizColor">Color / Group (optional)</label>
+                <select class="form-select" id="vizColor">
+                    <option value="">(None)</option>
+                    {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+            </div>
+
+            <!-- Interactive Filters -->
+            <div class="col-12 col-md-4">
+                <label class="form-label small" for="filterNumCol">Numeric Range Filter (optional)</label>
+                <select class="form-select form-select-sm mb-2" id="filterNumCol">
+                    <option value="">(No numeric filter)</option>
+                    {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+                <div class="row g-2">
+                    <div class="col-6"><input type="number" step="any" class="form-control form-control-sm" id="filterNumMin" placeholder="Min"></div>
+                    <div class="col-6"><input type="number" step="any" class="form-control form-control-sm" id="filterNumMax" placeholder="Max"></div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label small" for="filterCatCol">Category Filter (optional)</label>
+                <select class="form-select form-select-sm mb-2" id="filterCatCol">
+                    <option value="">(No category filter)</option>
+                    {% for col in col_meta.categorical_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+                <select class="form-select form-select-sm" id="filterCatVals" multiple size="2"></select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label small" for="vizTitle">Custom Title (optional)</label>
+                <input type="text" class="form-control form-control-sm mb-2" id="vizTitle" placeholder="Auto-generated if blank">
+                <button type="submit" class="btn btn-primary w-100">Generate Chart</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <span id="vizInsight" class="fw-semibold text-primary small"></span>
+                <span id="vizFilterInfo" class="text-muted small ms-2"></span>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="downloadPngBtn">Download PNG</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="downloadHtmlBtn">Download HTML</button>
+            </div>
+        </div>
+        <div id="vizChart" style="min-height: 450px;"></div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+<script src="{{ url_for('static', path='js/charts.js') }}"></script>
+{% if col_meta %}
+<script>
+    window.VIZ_COL_META = {{ col_meta | tojson }};
+</script>
+<script src="{{ url_for('static', path='js/viz.js') }}"></script>
+{% endif %}
+{% endblock %}

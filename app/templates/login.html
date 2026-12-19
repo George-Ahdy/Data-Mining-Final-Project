@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Login — Medical Data Lab &amp; Disease Prediction{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center min-vh-75 py-5">
+    <div class="col-12 col-sm-9 col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h1 class="h4 fw-bold text-center mb-2">Medical AI Studio</h1>
+                <p class="text-muted text-center small mb-4">Sign in to access Data Lab and Disease Prediction</p>
+
+                {% if error %}
+                <div class="alert alert-danger py-2 small" role="alert">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <form method="post" action="/auth/login" novalidate>
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="username"
+                            name="username"
+                            value="{{ username }}"
+                            placeholder="admin"
+                            required
+                            autofocus
+                        >
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="password"
+                            name="password"
+                            placeholder="Enter password"
+                            required
+                        >
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

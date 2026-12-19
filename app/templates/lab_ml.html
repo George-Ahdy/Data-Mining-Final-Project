@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Machine Learning Lab — Medical AI Studio{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not col_meta %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to configure, train, compare, and deploy ML models.</p>
+    </div>
+</div>
+{% else %}
+<div id="mlFeedback" class="alert d-none mb-4" role="alert"></div>
+
+<form id="mlTrainForm">
+    <div class="row g-4 mb-4">
+        <!-- 1 & 2: Problem, Target, Features, Split/CV -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-2">1. Problem &amp; Feature Configuration</h2>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label small" for="mlProblemType">Problem Type</label>
+                            <select class="form-select form-select-sm" id="mlProblemType">
+                                <option value="classification">Classification</option>
+                                <option value="regression">Regression</option>
+                                <option value="clustering">Clustering (Unsupervised)</option>
+                            </select>
+                        </div>
+                        <div class="col-6" id="mlTargetGroup">
+                            <label class="form-label small" for="mlTarget">Target Column</label>
+                            <select class="form-select form-select-sm" id="mlTarget">
+                                {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small" for="mlFeatures">Feature Columns (select 1+)</label>
+                            <select class="form-select form-select-sm" id="mlFeatures" multiple size="5" required>
+                                {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="mlTestSize">Test Size</label>
+                            <input type="number" step="0.05" min="0.05" max="0.5" class="form-control form-control-sm" id="mlTestSize" value="0.2">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="mlCvFolds">CV Folds</label>
+                            <input type="number" min="2" max="10" class="form-control form-control-sm" id="mlCvFolds" value="5">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="mlRandomState">Random State</label>
+                            <input type="number" class="form-control form-control-sm" id="mlRandomState" value="{{ saved_config.random_state if saved_config else 42 }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlTuning">Hyperparameter Tuning</label>
+                            <select class="form-select form-select-sm" id="mlTuning">
+                                <option value="none">None (default params)</option>
+                                <option value="grid">GridSearchCV (small grid)</option>
+                                <option value="random">RandomizedSearchCV</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlCompMetric">Best Model Metric</label>
+                            <select class="form-select form-select-sm" id="mlCompMetric">
+                                <option value="f1">F1 Score</option>
+                                <option value="accuracy">Accuracy</option>
+                                <option value="roc_auc">ROC AUC</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Clustering Parameters -->
+                    <div id="clusteringParams" class="row g-2 mt-2 d-none">
+                        <div class="col-4">
+                            <label class="form-label small" for="mlNClusters">Clusters (k)</label>
+                            <input type="number" min="2" max="20" class="form-control form-control-sm" id="mlNClusters" value="3">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="mlDbscanEps">DBSCAN eps</label>
+                            <input type="number" step="0.1" min="0.1" class="form-control form-control-sm" id="mlDbscanEps" value="0.5">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small" for="mlDbscanMin">DBSCAN min_samples</label>
+                            <input type="number" min="2" class="form-control form-control-sm" id="mlDbscanMin" value="5">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Phase 4 Preprocessing Reuse -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">2. Preprocessing Pipeline (Phase 4 Reuse)</h2>
+                    <p class="text-muted small mb-3">Uses your saved Phase 4 config by default. Overrides here apply only to this training run and do not overwrite your saved config.</p>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label small" for="mlNumImp">Numeric Imputer</label>
+                            <select class="form-select form-select-sm" id="mlNumImp">
+                                <option value="median">Median</option>
+                                <option value="mean">Mean</option>
+                                <option value="constant">Constant (0)</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlCatImp">Categorical Imputer</label>
+                            <select class="form-select form-select-sm" id="mlCatImp">
+                                <option value="most_frequent">Most Frequent</option>
+                                <option value="constant">Constant ("missing")</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlEncoding">Encoding</label>
+                            <select class="form-select form-select-sm" id="mlEncoding">
+                                <option value="onehot">One-Hot</option>
+                                <option value="label">Label / Ordinal</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlScaler">Scaler</label>
+                            <select class="form-select form-select-sm" id="mlScaler">
+                                <option value="standard">StandardScaler</option>
+                                <option value="minmax">MinMaxScaler</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlFeatSel">Feature Selection</label>
+                            <select class="form-select form-select-sm" id="mlFeatSel">
+                                <option value="none">None</option>
+                                <option value="variance_threshold">Variance Threshold</option>
+                                <option value="correlation_filter">Correlation Filter</option>
+                                <option value="select_k_best">SelectKBest</option>
+                                <option value="model_importance">Model Importance</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="mlImbalance">Imbalance Handling</label>
+                            <select class="form-select form-select-sm" id="mlImbalance">
+                                <option value="none">None</option>
+                                <option value="class_weight">Class Weights</option>
+                                <option value="smote">SMOTE (inside CV)</option>
+                                <option value="random_oversample">Random Oversample</option>
+                                <option value="random_undersample">Random Undersample</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3 & 4: Individual vs Ensemble Models -->
+    <div class="row g-4 mb-4" id="supervisedModelsRow">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">3. Individual Models</h2>
+                    <p class="text-muted small mb-2">Baseline single estimators.</p>
+                    <div id="individualModelsList" class="row g-2"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">4. Ensemble Models (Required)</h2>
+                    <p class="text-muted small mb-2">Bagging, Boosting, and Stacking estimators compared against individual models.</p>
+                    <div id="ensembleModelsList" class="row g-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 d-none" id="clusteringModelsCard">
+        <div class="card-body">
+            <h2 class="h5 fw-bold mb-2">3. Clustering Models</h2>
+            <div id="clusteringModelsList" class="row g-2"></div>
+        </div>
+    </div>
+
+    <div class="mb-4">
+        <button type="submit" class="btn btn-primary btn-lg" id="trainBtn">
+            <span class="spinner-border spinner-border-sm d-none me-2" id="trainSpinner" role="status" aria-hidden="true"></span>
+            Train &amp; Compare Models
+        </button>
+    </div>
+</form>
+
+<!-- Results & Comparison -->
+<div id="mlResultsSection" class="d-none">
+    <div class="alert alert-primary mb-4" id="ensembleInsightBox"></div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <h2 class="h5 fw-bold mb-3">Model Comparison Table</h2>
+            <div id="comparisonTableWrap" class="table-responsive small"></div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold mb-2">Evaluation Plot (ROC Curve / 2D PCA Clusters)</h3>
+                    <p id="evalPlotNote" class="text-muted small mb-2"></p>
+                    <div id="evalPlotChart" style="min-height: 340px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold mb-2">Feature Importance</h3>
+                    <p id="fiPlotNote" class="text-muted small mb-2"></p>
+                    <div id="fiPlotChart" style="min-height: 340px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4" id="cmCard">
+        <div class="card-body">
+            <h3 class="h6 fw-bold mb-2">Confusion Matrix (Selected / Best Model)</h3>
+            <div id="cmWrap" class="table-responsive small"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Saved Models & Prediction (Manual + File) -->
+<div class="card shadow-sm border-0 mt-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Saved Models &amp; Prediction</h2>
+        <div class="row g-3 mb-3 align-items-end">
+            <div class="col-12 col-md-8">
+                <label class="form-label small" for="savedModelSelect">Select Trained Model (Complete Pipeline)</label>
+                <select class="form-select form-select-sm" id="savedModelSelect"></select>
+            </div>
+            <div class="col-12 col-md-4">
+                <a href="#" id="downloadModelBtn" class="btn btn-outline-success btn-sm w-100 disabled">Download Model (.joblib)</a>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <h3 class="h6 fw-bold mb-2">Manual Single-Row Prediction</h3>
+                <form id="manualPredictForm" class="row g-2"></form>
+                <div id="manualPredictResult" class="alert alert-info mt-3 d-none small"></div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <h3 class="h6 fw-bold mb-2">Batch File Prediction (CSV / Excel)</h3>
+                <form id="filePredictForm" class="row g-2">
+                    <div class="col-8">
+                        <input type="file" class="form-control form-control-sm" id="predictFile" accept=".csv,.xlsx,.xls" required>
+                    </div>
+                    <div class="col-4">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Predict File</button>
+                    </div>
+                </form>
+                <div id="filePredictResult" class="table-responsive small mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+<script src="{{ url_for('static', path='js/charts.js') }}"></script>
+{% if col_meta %}
+<script>
+    window.ML_META = {
+        colMeta: {{ col_meta | tojson }},
+        savedConfig: {{ saved_config | tojson }},
+        savedModels: {{ saved_models | tojson }},
+        classificationModels: {{ classification_models | tojson }},
+        regressionModels: {{ regression_models | tojson }},
+        clusteringModels: {{ clustering_models | tojson }}
+    };
+</script>
+<script src="{{ url_for('static', path='js/ml_lab.js') }}"></script>
+{% endif %}
+{% endblock %}

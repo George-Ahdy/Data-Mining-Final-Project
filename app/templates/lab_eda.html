@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}EDA — Medical AI Studio{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not col_meta %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to run descriptive statistics, correlations, group-by aggregations, and univariate/bivariate/multivariate analysis.</p>
+    </div>
+</div>
+{% else %}
+<div id="edaFeedback" class="alert d-none mb-4" role="alert"></div>
+
+<!-- 1. Descriptive Statistics -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-1">1. Descriptive Statistics</h2>
+        <p class="text-muted small mb-3">Mean, median, mode, standard deviation, min, and max for numeric columns; unique counts and mode for categorical columns.</p>
+
+        {% if desc_stats and desc_stats.numeric_stats %}
+        <h3 class="h6 fw-semibold">Numeric Columns</h3>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column</th><th>Count</th><th>Missing</th><th>Mean</th><th>Median</th><th>Mode</th><th>Std</th><th>Min</th><th>Max</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col, st in desc_stats.numeric_stats.items() %}
+                    <tr>
+                        <td class="fw-semibold">{{ col }}</td>
+                        <td>{{ st.count }}</td><td>{{ st.missing }}</td>
+                        <td>{{ st.mean if st.mean is not none else "—" }}</td>
+                        <td>{{ st.median if st.median is not none else "—" }}</td>
+                        <td>{{ st.mode if st.mode is not none else "—" }}</td>
+                        <td>{{ st.std if st.std is not none else "—" }}</td>
+                        <td>{{ st.min if st.min is not none else "—" }}</td>
+                        <td>{{ st.max if st.max is not none else "—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if desc_stats and desc_stats.categorical_stats %}
+        <h3 class="h6 fw-semibold">Categorical Columns</h3>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Column</th><th>Count</th><th>Missing</th><th>Unique</th><th>Mode</th><th>Mode Freq</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col, st in desc_stats.categorical_stats.items() %}
+                    <tr>
+                        <td class="fw-semibold">{{ col }}</td>
+                        <td>{{ st.count }}</td><td>{{ st.missing }}</td><td>{{ st.unique }}</td>
+                        <td>{{ st.mode if st.mode is not none else "—" }}</td><td>{{ st.mode_freq }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- 2. Frequency Distribution -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">2. Frequency Distribution</h2>
+                <form id="freqForm" class="row g-2 mb-3">
+                    <div class="col-7">
+                        <select class="form-select form-select-sm" id="freqCol">
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <input type="number" class="form-control form-control-sm" id="freqTopN" value="15" min="1" max="100">
+                    </div>
+                    <div class="col-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Run</button>
+                    </div>
+                </form>
+                <div id="freqResult" class="table-responsive small"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Correlation Matrix -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">3. Correlation Matrix</h2>
+                <form id="corrForm" class="row g-2 mb-3">
+                    <div class="col-8">
+                        <select class="form-select form-select-sm" id="corrMethod">
+                            <option value="pearson">Pearson (linear)</option>
+                            <option value="spearman">Spearman (rank/monotonic)</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Compute</button>
+                    </div>
+                </form>
+                <div id="corrInsight" class="small text-muted mb-2"></div>
+                <div id="corrResult" class="table-responsive small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Group-By & Aggregation -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-2">4. Group-By &amp; Aggregation</h2>
+        <form id="groupbyForm" class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+                <label class="form-label small" for="gbCols">Group By (1–3 columns)</label>
+                <select class="form-select form-select-sm" id="gbCols" multiple size="3" required>
+                    {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small" for="gbAgg">Aggregation</label>
+                <select class="form-select form-select-sm" id="gbAgg">
+                    <option value="count">count</option>
+                    <option value="mean">mean</option>
+                    <option value="median">median</option>
+                    <option value="sum">sum</option>
+                    <option value="min">min</option>
+                    <option value="max">max</option>
+                    <option value="std">std</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small" for="gbTarget">Target Column (numeric for math aggs)</label>
+                <select class="form-select form-select-sm" id="gbTarget">
+                    <option value="">(None — row count)</option>
+                    {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Aggregate</button>
+            </div>
+        </form>
+        <div id="groupbyResult" class="table-responsive small"></div>
+    </div>
+</div>
+
+<!-- 5. Univariate / Bivariate / Multivariate -->
+<div class="row g-4">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">5. Univariate Analysis</h2>
+                <form id="uniForm" class="row g-2 mb-3">
+                    <div class="col-9">
+                        <select class="form-select form-select-sm" id="uniCol">
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Analyze</button>
+                    </div>
+                </form>
+                <p id="uniInsight" class="small text-primary mb-2"></p>
+                <div id="uniChart" style="min-height: 320px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">6. Bivariate Analysis</h2>
+                <form id="biForm" class="row g-2 mb-3">
+                    <div class="col-5">
+                        <select class="form-select form-select-sm" id="biX">
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-5">
+                        <select class="form-select form-select-sm" id="biY">
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Run</button>
+                    </div>
+                </form>
+                <p id="biInsight" class="small text-primary mb-2"></p>
+                <div id="biChart" style="min-height: 320px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-2">7. Multivariate Analysis</h2>
+                <form id="multiForm" class="row g-3 mb-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small" for="multiCols">Select 2–6 Columns</label>
+                        <select class="form-select form-select-sm" id="multiCols" multiple size="4" required>
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small" for="multiColor">Optional Color Column</label>
+                        <select class="form-select form-select-sm" id="multiColor">
+                            <option value="">(None)</option>
+                            {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Analyze</button>
+                    </div>
+                </form>
+                <p id="multiInsight" class="small text-primary mb-2"></p>
+                <div id="multiChart" style="min-height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+<script src="{{ url_for('static', path='js/charts.js') }}"></script>
+<script src="{{ url_for('static', path='js/eda.js') }}"></script>
+{% endblock %}

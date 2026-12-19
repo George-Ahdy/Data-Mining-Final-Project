@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}{{ section_title }} — Medical AI Studio{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        <h1 class="h4 fw-bold mb-2">{{ section_title }}</h1>
+        <p class="text-muted mb-4">{{ section_description }}</p>
+        <a href="/" class="btn btn-outline-secondary btn-sm">Back to Home</a>
+    </div>
+</div>
+{% endblock %}

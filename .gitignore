@@ -1,0 +1,25 @@
+.venv/
+.venv312/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+data/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+graphify-out/
+.graphifyignore
+.ignore
+
+# Oversized model artifact (>100 MB GitHub limit)
+models/diabetes/random_forest_diabetes.pkl
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

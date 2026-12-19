@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Data Preprocessing — Medical AI Studio{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not col_meta %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to configure a leakage-free preprocessing pipeline.</p>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info small mb-4">
+    <strong>No Data Leakage Guarantee:</strong> Data is split into Train and Test sets <strong>first</strong>. All imputers, encoders, scalers, feature selectors, and resamplers (SMOTE / random sampling) are fitted on the <strong>training split only</strong>.
+</div>
+
+<div id="prepFeedback" class="alert d-none mb-4" role="alert"></div>
+
+<form id="prepForm">
+    <div class="row g-4 mb-4">
+        <!-- Split & Target -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">1. Target &amp; Train/Test Split</h2>
+                    <p class="text-muted small mb-3">Why: Splitting before fitting prevents test information from leaking into training transformations.</p>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small" for="prepTarget">Target Column (optional)</label>
+                            <select class="form-select form-select-sm" id="prepTarget">
+                                <option value="">(None — unsupervised)</option>
+                                {% for col in col_meta.columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small" for="prepProblemType">Problem Type</label>
+                            <select class="form-select form-select-sm" id="prepProblemType">
+                                <option value="auto">Auto-detect</option>
+                                <option value="classification">Classification</option>
+                                <option value="regression">Regression</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepTestSize">Test Size</label>
+                            <input type="number" step="0.05" min="0.05" max="0.5" class="form-control form-control-sm" id="prepTestSize" value="0.2">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepRandomState">Random State</label>
+                            <input type="number" class="form-control form-control-sm" id="prepRandomState" value="{{ saved_config.random_state if saved_config else 42 }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Missing Values -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">2. Missing Value Imputation</h2>
+                    <p class="text-muted small mb-3">Why: Scikit-learn estimators require complete numeric arrays; imputers learn fill values from training rows only.</p>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label small" for="prepNumImp">Numeric Imputer</label>
+                            <select class="form-select form-select-sm" id="prepNumImp">
+                                <option value="median">Median</option>
+                                <option value="mean">Mean</option>
+                                <option value="constant">Constant</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepNumConst">Numeric Constant</label>
+                            <input type="number" step="any" class="form-control form-control-sm" id="prepNumConst" placeholder="e.g. 0">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepCatImp">Categorical Imputer</label>
+                            <select class="form-select form-select-sm" id="prepCatImp">
+                                <option value="most_frequent">Most Frequent</option>
+                                <option value="constant">Constant</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepCatConst">Categorical Constant</label>
+                            <input type="text" class="form-control form-control-sm" id="prepCatConst" placeholder="e.g. missing">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Encoding & Scaling -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">3. Encoding &amp; Scaling</h2>
+                    <p class="text-muted small mb-3">Why: Encoding converts categories into numbers; scaling puts numeric features on comparable ranges for distance/gradient models.</p>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label small" for="prepEncoding">Categorical Encoding</label>
+                            <select class="form-select form-select-sm" id="prepEncoding">
+                                <option value="onehot">One-Hot Encoding</option>
+                                <option value="label">Label / Ordinal Encoding</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepScaler">Numeric Scaling</label>
+                            <select class="form-select form-select-sm" id="prepScaler">
+                                <option value="standard">StandardScaler</option>
+                                <option value="minmax">MinMaxScaler</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepEncodeCols">Encode Columns <span class="text-muted">(empty = all cat)</span></label>
+                            <select class="form-select form-select-sm" id="prepEncodeCols" multiple size="3">
+                                {% for col in col_meta.categorical_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepScaleCols">Scale Columns <span class="text-muted">(empty = all num)</span></label>
+                            <select class="form-select form-select-sm" id="prepScaleCols" multiple size="3">
+                                {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Engineering -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">4. Feature Engineering</h2>
+                    <p class="text-muted small mb-3">Why: Polynomials, interactions, binning, and log transforms capture non-linear patterns and reduce skewness.</p>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small" for="prepLogCols">Log Transform (log1p)</label>
+                            <select class="form-select form-select-sm" id="prepLogCols" multiple size="2">
+                                {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepBinCols">Binning (KBinsDiscretizer)</label>
+                            <select class="form-select form-select-sm" id="prepBinCols" multiple size="2">
+                                {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepPolyCols">Polynomial Features (deg 2)</label>
+                            <select class="form-select form-select-sm" id="prepPolyCols" multiple size="2">
+                                {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepInterCols">Interaction Features (2+ cols)</label>
+                            <select class="form-select form-select-sm" id="prepInterCols" multiple size="2">
+                                {% for col in col_meta.numeric_columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Selection & Imbalance -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">5. Feature Selection</h2>
+                    <p class="text-muted small mb-3">Why: Removing constant, redundant, or low-importance features reduces noise and overfitting.</p>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label small" for="prepFeatSel">Selection Method</label>
+                            <select class="form-select form-select-sm" id="prepFeatSel">
+                                <option value="none">None</option>
+                                <option value="variance_threshold">Variance Threshold</option>
+                                <option value="correlation_filter">Correlation Filter</option>
+                                <option value="select_k_best">SelectKBest (requires target)</option>
+                                <option value="model_importance">Model Importance (requires target)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="prepSelectK">SelectKBest K / Corr Threshold</label>
+                            <input type="number" class="form-control form-control-sm" id="prepSelectK" value="5" min="1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h2 class="h5 fw-bold mb-1">6. Imbalanced Data (Classification)</h2>
+                    <p class="text-muted small mb-3">Why: Resampling training data inside <code>imblearn.pipeline.Pipeline</code> prevents minority classes from being ignored without leaking into test data.</p>
+                    <label class="form-label small" for="prepImbalance">Imbalance Handling</label>
+                    <select class="form-select form-select-sm" id="prepImbalance">
+                        <option value="none">None</option>
+                        <option value="class_weight">Class Weights (balanced)</option>
+                        <option value="smote">SMOTE (training split only)</option>
+                        <option value="random_oversample">Random Oversampling (training split only)</option>
+                        <option value="random_undersample">Random Undersampling (training split only)</option>
+                    </select>
+                    <div class="form-text" id="imbalanceHint">Select a classification target column to enable imbalance handling.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <button type="submit" class="btn btn-primary" id="previewPrepBtn">Preview Processed Training Data</button>
+        <button type="button" class="btn btn-success" id="savePrepBtn">Save Pipeline Config</button>
+        <button type="button" class="btn btn-outline-secondary" id="reloadPrepBtn">Reload Saved Config</button>
+    </div>
+</form>
+
+<div id="prepResults" class="d-none">
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold mb-2">Split &amp; Class Distribution</h3>
+                    <div id="prepDistSummary" class="small"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold mb-2">Exact Pipeline Configuration</h3>
+                    <pre id="prepConfigJson" class="bg-light p-2 rounded small mb-0" style="max-height: 220px; overflow: auto;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <h3 class="h6 fw-bold mb-2">Processed Training Data Preview (first 15 rows)</h3>
+            <div id="prepPreviewTable" class="table-responsive small"></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+{% if col_meta %}
+<script>
+    window.PREP_INITIAL_CONFIG = {{ saved_config | tojson }};
+</script>
+<script src="{{ url_for('static', path='js/preprocessing.js') }}"></script>
+{% endif %}
+{% endblock %}

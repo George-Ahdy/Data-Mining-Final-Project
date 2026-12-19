@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Home — Medical Data Lab &amp; Disease Prediction{% endblock %}
+
+{% block content %}
+<div class="py-3">
+    <h1 class="h3 fw-bold mb-2">Welcome, {{ current_user }}</h1>
+    <p class="text-muted mb-4">Choose a workspace to begin.</p>
+
+    <div class="row g-4">
+        <div class="col-12 col-md-6">
+            <div class="card h-100 shadow-sm border-0 workspace-card">
+                <div class="card-body p-4 d-flex flex-column">
+                    <span class="badge bg-primary-subtle text-primary align-self-start mb-3">Generic Analytics</span>
+                    <h2 class="h4 fw-bold mb-2">Data Lab</h2>
+                    <p class="text-muted flex-grow-1 mb-4">
+                        Upload any CSV or Excel dataset to explore, clean, run EDA, build interactive visualizations, preprocess features, train &amp; compare ML models, and export reports.
+                    </p>
+                    <a href="/lab" class="btn btn-primary align-self-start">Open Data Lab</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <div class="card h-100 shadow-sm border-0 workspace-card">
+                <div class="card-body p-4 d-flex flex-column">
+                    <span class="badge bg-success-subtle text-success align-self-start mb-3">Clinical Models</span>
+                    <h2 class="h4 fw-bold mb-2">Disease Prediction</h2>
+                    <p class="text-muted flex-grow-1 mb-4">
+                        Run specialised prediction models for Chronic Kidney Disease (CKD), Diabetes, and Pneumonia (chest X-ray with Grad-CAM), each paired with a dedicated assistant chatbot.
+                    </p>
+                    <a href="/diseases" class="btn btn-success align-self-start">Open Disease Prediction</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

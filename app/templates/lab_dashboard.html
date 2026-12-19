@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Medical AI Studio{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not dashboard %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to view dataset KPIs and overview charts.</p>
+    </div>
+</div>
+{% else %}
+<div class="mb-3 text-muted small">
+    Active Dataset: <strong>{{ dashboard.filename }}</strong>
+    {% if dashboard.sheet_name %} &middot; Sheet: <strong>{{ dashboard.sheet_name }}</strong>{% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Rows</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.rows }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Columns</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.columns }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Missing %</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.missing_pct }}%</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Duplicate Rows</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.duplicate_rows }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Numeric Cols</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.numeric_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="text-muted small">Categorical Cols</div>
+                <div class="fs-4 fw-bold">{{ dashboard.kpis.categorical_count }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div id="missingChart" style="min-height: 380px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div id="dtypeChart" style="min-height: 380px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+<script src="{{ url_for('static', path='js/charts.js') }}"></script>
+{% if dashboard %}
+<script>
+    renderPlotlyChart("missingChart", {{ dashboard.missing_chart | tojson }});
+    renderPlotlyChart("dtypeChart", {{ dashboard.dtype_chart | tojson }});
+</script>
+{% endif %}
+{% endblock %}

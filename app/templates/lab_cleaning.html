@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}Data Cleaning — Medical AI Studio{% endblock %}
+
+{% block content %}
+{% include "_lab_header.html" %}
+
+{% if not state %}
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-semibold mb-2">No Dataset Loaded</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file above to clean missing values, duplicates, types, outliers, and categories.</p>
+    </div>
+</div>
+{% else %}
+<div id="cleaningFeedback" class="alert d-none mb-4" role="alert"></div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="text-muted small">Working Rows</div>
+                <div class="fs-4 fw-bold">{{ state.rows }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="text-muted small">Columns</div>
+                <div class="fs-4 fw-bold">{{ state.columns }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="text-muted small">Total Missing Cells</div>
+                <div class="fs-4 fw-bold">{{ state.total_missing }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="text-muted small">Duplicate Rows</div>
+                <div class="fs-4 fw-bold">{{ state.duplicate_count }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- 1. Missing Values -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-1">1. Missing Values</h2>
+                <p class="text-muted small mb-3">Why: Imputing or dropping missing values prevents model errors and bias while preserving valid records.</p>
+                <form id="missingForm" class="row g-3">
+                    <div class="col-12">
+                        <label for="missingCol" class="form-label">Column</label>
+                        <select class="form-select" id="missingCol" required>
+                            {% for col in state.column_names %}
+                            <option value="{{ col }}">{{ col }} ({{ state.column_dtypes[col] }}, {{ state.column_missing[col] }} missing)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="missingStrategy" class="form-label">Strategy</label>
+                        <select class="form-select" id="missingStrategy" required>
+                            <option value="drop_rows">Drop rows</option>
+                            <option value="drop_columns">Drop column</option>
+                            <option value="mean">Mean imputation (numeric)</option>
+                            <option value="median">Median imputation (numeric)</option>
+                            <option value="mode">Mode imputation</option>
+                            <option value="constant">Constant value</option>
+                            <option value="ffill">Forward fill</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6 d-none" id="constantValueGroup">
+                        <label for="constantValue" class="form-label">Constant Value</label>
+                        <input type="text" class="form-control" id="constantValue" placeholder="e.g. 0 or Unknown">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm">Apply Missing Strategy</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Duplicates -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-1">2. Duplicate Rows</h2>
+                <p class="text-muted small mb-3">Why: Duplicate records inflate sample counts and can bias statistics or leak across train/test splits.</p>
+                <p class="small mb-2">Detected duplicate rows: <strong>{{ state.duplicate_count }}</strong></p>
+
+                {% if state.duplicate_preview %}
+                <div class="table-responsive mb-3" style="max-height: 150px;">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                {% for col in state.column_names %}
+                                <th>{{ col }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in state.duplicate_preview %}
+                            <tr>
+                                {% for col in state.column_names %}
+                                <td>{{ row[col] if row[col] is not none else "—" }}</td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                <form id="duplicatesForm" class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="dupKeep" class="form-label">Keep Option</label>
+                        <select class="form-select" id="dupKeep">
+                            <option value="first">Keep first occurrence</option>
+                            <option value="last">Keep last occurrence</option>
+                            <option value="false">Drop all duplicates</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="dupSubset" class="form-label">Subset Columns <span class="text-muted small">(optional)</span></label>
+                        <select class="form-select" id="dupSubset" multiple size="3">
+                            {% for col in state.column_names %}
+                            <option value="{{ col }}">{{ col }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">Leave unselected to check all columns.</div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm">Remove Duplicates</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Data Type Conversion -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-1">3. Data Type Conversion</h2>
+                <p class="text-muted small mb-3">Why: Correct dtypes ensure numeric math, date extraction, and categorical encoding behave properly.</p>
+                <form id="dtypeForm" class="row g-3">
+                    <div class="col-12">
+                        <label for="dtypeCol" class="form-label">Column</label>
+                        <select class="form-select" id="dtypeCol" required>
+                            {% for col in state.column_names %}
+                            <option value="{{ col }}">{{ col }} ({{ state.column_dtypes[col] }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="targetDtype" class="form-label">Target Type</label>
+                        <select class="form-select" id="targetDtype" required>
+                            <option value="numeric">Numeric</option>
+                            <option value="category">Category</option>
+                            <option value="datetime">Datetime</option>
+                            <option value="string">String</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="dtypeOnError" class="form-label">On Invalid Values</label>
+                        <select class="form-select" id="dtypeOnError">
+                            <option value="fail">Fail &amp; report invalid count</option>
+                            <option value="coerce">Coerce invalid values to missing</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm">Convert Data Type</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Outlier Detection -->
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-1">4. Outlier Detection</h2>
+                <p class="text-muted small mb-3">Why: Extreme values can distort means, scaling, and linear/distance-based models.</p>
+                {% if not state.numeric_columns %}
+                <p class="text-muted small mb-0">No numeric columns available for outlier detection.</p>
+                {% else %}
+                <form id="outlierForm" class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="outlierCol" class="form-label">Numeric Column</label>
+                        <select class="form-select" id="outlierCol" required>
+                            {% for col in state.numeric_columns %}
+                            <option value="{{ col }}">{{ col }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="outlierMethod" class="form-label">Method</label>
+                        <select class="form-select" id="outlierMethod">
+                            <option value="iqr">IQR (default 1.5)</option>
+                            <option value="zscore">Z-score (default 3.0)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="outlierThreshold" class="form-label">Threshold</label>
+                        <input type="number" step="0.1" min="0.1" class="form-control" id="outlierThreshold" value="1.5" required>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="outlierAction" class="form-label">Action</label>
+                        <select class="form-select" id="outlierAction">
+                            <option value="report">Report only</option>
+                            <option value="remove">Remove outlier rows</option>
+                            <option value="cap">Cap / Winsorize values</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm">Run Outlier Check</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Categorical Cleaning -->
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-1">5. Categorical Inconsistencies</h2>
+                <p class="text-muted small mb-3">Why: Merging casing/whitespace variants (e.g. "Yes ", "YES", "yes") prevents artificial category fragmentation.</p>
+                <form id="categoricalForm" class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label for="catCol" class="form-label">Column</label>
+                        <select class="form-select" id="catCol" required>
+                            {% for col in state.column_names %}
+                            <option value="{{ col }}">{{ col }} ({{ state.column_dtypes[col] }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex align-items-end gap-4 pb-1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="catTrim" checked>
+                            <label class="form-check-label" for="catTrim">Trim whitespace</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="catLower" checked>
+                            <label class="form-check-label" for="catLower">Lowercase</label>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label">Value Mapping (optional)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="catMappingFrom" placeholder="Original value">
+                            <span class="input-group-text">&rarr;</span>
+                            <input type="text" class="form-control" id="catMappingTo" placeholder="New value">
+                            <button type="button" class="btn btn-outline-secondary" id="addMappingBtn">Add</button>
+                        </div>
+                        <div id="catMappingList" class="d-flex flex-wrap gap-1 mt-2"></div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="catMergeValues" class="form-label">Merge Categories (comma-separated, optional)</label>
+                        <input type="text" class="form-control" id="catMergeValues" placeholder="e.g. yeah, yup, y">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="catMergeInto" class="form-label">Merge Into Target Category</label>
+                        <input type="text" class="form-control" id="catMergeInto" placeholder="e.g. yes">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm">Apply Categorical Cleaning</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 6. Reset Dataset & 7. Cleaning History -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="h5 fw-bold mb-1">6. Reset Working Dataset</h2>
+            <p class="text-muted small mb-0">Restore the working copy from the original uploaded dataset and record a reset event in the audit history.</p>
+        </div>
+        <button type="button" class="btn btn-outline-danger" id="resetBtn">Reset to Original</button>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">7. Cleaning History ({{ state.history|length }})</h2>
+        {% if not state.history %}
+        <p class="text-muted small mb-0">No cleaning operations applied yet.</p>
+        {% else %}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Operation</th>
+                        <th>Column(s)</th>
+                        <th>Method</th>
+                        <th>Rows (Before &rarr; After)</th>
+                        <th>Missing (Before &rarr; After)</th>
+                        <th>Affected</th>
+                        <th>Summary</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in state.history %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.operation }}</td>
+                        <td>{{ item.columns|join(", ") }}</td>
+                        <td><code>{{ item.method }}</code></td>
+                        <td>{{ item.rows_before }} &rarr; {{ item.rows_after }}</td>
+                        <td>{{ item.missing_before }} &rarr; {{ item.missing_after }}</td>
+                        <td>{{ item.affected_count }}</td>
+                        <td class="small">{{ item.message }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', path='js/data_lab.js') }}"></script>
+<script src="{{ url_for('static', path='js/cleaning.js') }}"></script>
+{% endblock %}
